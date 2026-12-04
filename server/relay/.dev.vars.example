@@ -1,0 +1,2 @@
+# Copy to .dev.vars and replace locally. Never commit an actual enrollment code.
+ENROLLMENT_CODE=replace-with-a-random-private-enrollment-code

@@ -1,0 +1,15 @@
+# Optional overlay: docker compose -f compose.yaml -f compose.managed.yaml up --build -d
+# Install a trusted publisher public key on the HOST first. Never mount its private key.
+services:
+  gateway:
+    command: ["node", "dist/update-agent.js"]
+    environment:
+      INTERCOM_UPDATE_DIR: /app/updates
+      INTERCOM_INITIAL_RELEASE: /app
+      INTERCOM_RELEASE_PUBLIC_KEY_FILE: /run/intercom/publisher.pub
+      INTERCOM_RELEASE_FEED: ${INTERCOM_RELEASE_FEED:?Set the signed release feed HTTPS URL}
+    volumes:
+      - gateway-updates:/app/updates
+      - ${INTERCOM_RELEASE_KEY_PATH:?Set the absolute public key file path}:/run/intercom/publisher.pub:ro
+volumes:
+  gateway-updates:

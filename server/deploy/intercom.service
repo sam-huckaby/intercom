@@ -1,0 +1,25 @@
+[Unit]
+Description=Intercom household gateway
+After=network.target
+
+[Service]
+Type=simple
+User=intercom
+Group=intercom
+WorkingDirectory=/opt/intercom/server
+Environment=NODE_ENV=production
+Environment=INTERCOM_HOST=127.0.0.1
+Environment=INTERCOM_DB=/var/lib/intercom/gateway.sqlite
+EnvironmentFile=-/etc/intercom/gateway.env
+ExecStart=/usr/bin/node /opt/intercom/server/dist/main.js
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/intercom
+
+[Install]
+WantedBy=multi-user.target

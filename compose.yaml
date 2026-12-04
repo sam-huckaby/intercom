@@ -1,0 +1,21 @@
+services:
+  gateway:
+    build: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:3210:3210"
+    volumes:
+      - gateway-data:/app/server/data
+    environment:
+      INTERCOM_HOST: 0.0.0.0
+      # Configure these when using your local HTTPS reverse proxy:
+      # INTERCOM_PUBLIC_ORIGIN: https://intercom.home.arpa
+      # INTERCOM_SECURE_COOKIES: "true"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3210/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  gateway-data:

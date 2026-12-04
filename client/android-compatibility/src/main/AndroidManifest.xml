@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Build/dex harness only. No UI, launchable component, device install or identity. -->
+    <application android:allowBackup="false" android:usesCleartextTraffic="false" />
+</manifest>

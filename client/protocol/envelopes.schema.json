@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:intercom:protocol:4:lan-envelopes",
+  "title": "Protocol 4 signed LAN RPC envelopes (structural reference only)",
+  "$defs": {
+    "uuid": { "type": "string", "format": "uuid" },
+    "signature": { "type": "string", "pattern": "^[A-Za-z0-9_-]{86}$" },
+    "sequence": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "acceptance", "retry"],
+      "properties": {
+        "code": { "type": "string" },
+        "message": { "type": "string" },
+        "acceptance": { "enum": ["rejected", "unconfirmed"] },
+        "retry": { "const": "explicit" }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol", "sessionId", "sequence", "requestId", "operation", "body", "signature"],
+      "properties": {
+        "protocol": { "const": 4 },
+        "sessionId": { "$ref": "#/$defs/uuid" },
+        "sequence": { "$ref": "#/$defs/sequence" },
+        "requestId": { "$ref": "#/$defs/uuid" },
+        "operation": {
+          "enum": ["directory.list", "message.send", "inbox.list", "message.get", "attachment.get", "message.acknowledge", "message.cancel", "message.status", "changes.list", "device.preferences", "device.disconnect"]
+        },
+        "body": { "type": "object" },
+        "signature": { "$ref": "#/$defs/signature" }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol", "sessionId", "sequence", "requestId", "ok", "signature"],
+      "properties": {
+        "protocol": { "const": 4 },
+        "sessionId": { "$ref": "#/$defs/uuid" },
+        "sequence": { "$ref": "#/$defs/sequence" },
+        "requestId": { "$ref": "#/$defs/uuid" },
+        "ok": { "type": "boolean" },
+        "result": {},
+        "error": { "$ref": "#/$defs/error" },
+        "signature": { "$ref": "#/$defs/signature" }
+      },
+      "oneOf": [
+        { "properties": { "ok": { "const": true } }, "required": ["result"], "not": { "required": ["error"] } },
+        { "properties": { "ok": { "const": false } }, "required": ["error"], "not": { "required": ["result"] } }
+      ]
+    }
+  },
+  "oneOf": [
+    { "$ref": "#/$defs/request" },
+    { "$ref": "#/$defs/response" }
+  ]
+}

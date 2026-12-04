@@ -1,0 +1,21 @@
+# Development status · initial build
+
+- Local-first gateway with direct LAN/VPN device enrollment.
+- Protocol-4 administrator-confirmed enrollment, pinned Ed25519 LAN identities and signed sessions/RPC.
+- Address-only LAN pairing: signed nonce commit/reveal, device-displayed six-digit code entered by the administrator, bounded pending requests and rejection controls; no invitation JSON required.
+- Optional plaintext LAN transport; hybrid/PQ end-to-end encryption required over relays.
+- Independent personal phone gateways, scoped relay sponsorship and no automatic identity recovery.
+- Durable 24-hour-default device delivery, cancellation, late receipts and administrator-configurable quotas/attachments.
+- No push service or background polling: phones retrieve messages when opened.
+- Opt-in LAN-only browser test messenger; native apps remain deferred.
+- Independent Java, Kotlin and Swift protocol-4 SDKs with pinned enrollment, signed LAN sessions, hybrid/PQ relay framing and durable client journals.
+- Cross-language cryptographic fixtures, isolated LAN/relay integration tests, iPhone simulator probes and an API-28 Android build/dex harness.
+- Fixed missing attachment-size metadata in signed local inbox responses; added regression coverage.
+- Optional, isolated Worker memberships with mutually approved external device routes.
+- Live-only gateway forwarding with native hybrid PQ encryption and dual signatures.
+- Mandatory source/destination archives, explicit receipts and same-ID retries.
+- Deadline enforcement, structured ambiguous-delivery errors, opaque cursors and bounded foreground change waits.
+- Household administrator control center, backups, retention and dual-signed software updates.
+- One initial database schema. No previous-release upgrade paths.
+- Obsolete bearer-client/passkey/WebAuthn paths, dependencies and test suites removed; replaced with protocol-4 regressions.
+- Native app UI, production usage measurements and physical hardware validation remain future work.

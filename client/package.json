@@ -1,0 +1,14 @@
+{
+  "name": "@intercom/sdk-conformance",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit -p tsconfig.json",
+    "fixtures": "tsx protocol/generate-fixtures.ts --write",
+    "verify": "tsx protocol/verify-probes.ts",
+    "test:lan": "tsx protocol/test-gateway.ts",
+    "test:relay": "tsx protocol/test-gateway.ts --relay",
+    "test:swift:lan": "tsx protocol/test-gateway.ts --swift",
+    "test:swift:relay": "tsx protocol/test-gateway.ts --swift --relay"
+  }
+}

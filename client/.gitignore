@@ -1,0 +1,8 @@
+.gradle/
+.kotlin/
+.wrangler/
+**/build/
+swift/.build/
+swift/.swiftpm/
+local.properties
+verification/

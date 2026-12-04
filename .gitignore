@@ -1,0 +1,11 @@
+node_modules/
+server/dist/
+server/data/
+.env
+*.log
+.DS_Store
+server/test-results/
+server/playwright-report/
+server/relay/.wrangler/
+server/relay/.dev.vars
+server/relay/.env

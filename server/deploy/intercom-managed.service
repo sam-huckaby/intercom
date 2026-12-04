@@ -1,0 +1,30 @@
+[Unit]
+Description=Intercom managed gateway and update supervisor
+After=network.target
+
+[Service]
+Type=simple
+User=intercom
+Group=intercom
+WorkingDirectory=/opt/intercom/server
+Environment=NODE_ENV=production
+Environment=INTERCOM_HOST=127.0.0.1
+Environment=INTERCOM_DB=/var/lib/intercom/gateway.sqlite
+Environment=INTERCOM_UPDATE_DIR=/var/lib/intercom-updates
+Environment=INTERCOM_INITIAL_RELEASE=/opt/intercom
+Environment=INTERCOM_RELEASE_PUBLIC_KEY_FILE=/etc/intercom/publisher.pub
+EnvironmentFile=/etc/intercom/gateway.env
+ExecStart=/usr/bin/node /opt/intercom/server/dist/update-agent.js
+Restart=on-failure
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/intercom /var/lib/intercom-updates
+
+[Install]
+WantedBy=multi-user.target

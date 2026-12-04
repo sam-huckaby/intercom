@@ -1,0 +1,24 @@
+{
+  "name": "intercom",
+  "private": true,
+  "workspaces": [
+    "server",
+    "server/relay"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @intercom/gateway",
+    "build": "npm run build -w @intercom/gateway",
+    "start": "npm run start -w @intercom/gateway",
+    "test": "npm run test -w @intercom/gateway",
+    "test:e2e": "npm run build && npm run test:e2e -w @intercom/gateway",
+    "check": "npm run check -w @intercom/gateway && npm run check -w @intercom/relay",
+    "relay:dev": "npm run dev -w @intercom/relay",
+    "relay:build": "npm run build -w @intercom/relay"
+  },
+  "overrides": {
+    "miniflare": { "ws": "8.23.1", "undici": "7.30.3", "sharp": "0.35.6" }
+  },
+  "engines": {
+    "node": ">=24.14.0 <25"
+  }
+}

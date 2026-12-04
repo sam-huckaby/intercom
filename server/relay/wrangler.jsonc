@@ -1,0 +1,15 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "intercom-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-03",
+  "compatibility_flags": ["nodejs_compat", "webcrypto_modern_algorithms"],
+  "upload_source_maps": true,
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "durable_objects": {
+    "bindings": [{ "name": "GROUPS", "class_name": "Switchboard" }]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Switchboard"] }
+  ]
+}
