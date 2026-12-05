@@ -29,15 +29,20 @@ export class DeviceService {
     if (!d) throw new GatewayError(401,"DEVICE_REVOKED_OR_UNKNOWN");return d;
   }
   private allowed(from:string,to:string) {
+    if(this.adminPair(from,to))return true;
     if(!this.visible(from,to))return false;
     const phone=this.db.prepare("SELECT 1 FROM devices WHERE id IN(?,?) AND scope='phone'").get(from,to);
     return (this.db.prepare("SELECT allowed FROM permissions WHERE source_id=? AND destination_id=?").get(from,to)?.allowed ?? (phone ? 0 : 1))===1;
   }
   private visible(from:string,to:string) {
+    if(this.adminPair(from,to))return true;
     if(from===to)return true;
     const row=this.db.prepare("SELECT visible FROM visibility WHERE source_id=? AND destination_id=?").get(from,to);
     if(row)return row.visible===1;
     return !this.db.prepare("SELECT 1 FROM devices WHERE id IN(?,?) AND scope='phone'").get(from,to);
+  }
+  private adminPair(from:string,to:string) {
+    return !!this.db.prepare("SELECT 1 FROM devices WHERE id IN(?,?) AND scope='admin'").get(from,to);
   }
   directory(deviceId:string) {
     const d=this.active(deviceId);
@@ -161,8 +166,9 @@ export class DeviceService {
         // Stable global change sequence also supplies an opaque paging position.
         const rows=this.db.prepare(`SELECT m.*,length(m.media) AS media_bytes,NULL AS peer_id,'local' AS direction
           FROM messages m WHERE destination_id=? AND outcome='accepted' AND delivered_at IS NULL AND canceled_at IS NULL AND purged_at IS NULL AND expires_at>? AND position>?
-          AND NOT EXISTS(SELECT 1 FROM permissions p WHERE p.source_id=m.source_id AND p.destination_id=m.destination_id AND allowed=0)
-          AND NOT EXISTS(SELECT 1 FROM visibility v WHERE v.source_id=m.source_id AND v.destination_id=m.destination_id AND visible=0)
+          AND (EXISTS(SELECT 1 FROM devices a WHERE a.id IN(m.source_id,m.destination_id) AND a.scope='admin') OR (
+          NOT EXISTS(SELECT 1 FROM permissions p WHERE p.source_id=m.source_id AND p.destination_id=m.destination_id AND allowed=0)
+          AND NOT EXISTS(SELECT 1 FROM visibility v WHERE v.source_id=m.source_id AND v.destination_id=m.destination_id AND visible=0)))
           AND EXISTS(SELECT 1 FROM devices s WHERE s.id=m.source_id AND revoked_at IS NULL ${d.scope==="lan-test" ? "AND scope!='phone'" : ""})
           ORDER BY position LIMIT ?`).all(deviceId,Date.now(),after,b.limit+1);
         const remote=d.scope==="lan-test" ? [] : this.federation.inbox(deviceId,false,0,b.limit+1,after);
@@ -228,6 +234,7 @@ export class DeviceService {
     throw new GatewayError(400,"UNKNOWN_OPERATION");
   }
   revoke(deviceId:string) {
+    if(this.db.prepare("SELECT 1 FROM devices WHERE id=? AND scope='admin'").get(deviceId))throw new GatewayError(400,"Gateway messaging identity cannot be revoked");
     transaction(this.db,()=>{
       this.db.prepare("UPDATE devices SET revoked_at=coalesce(revoked_at,?) WHERE id=?").run(Date.now(),deviceId);
       this.db.prepare("UPDATE messages SET canceled_at=coalesce(canceled_at,?) WHERE (destination_id=? OR source_id=?) AND delivered_at IS NULL").run(Date.now(),deviceId,deviceId);

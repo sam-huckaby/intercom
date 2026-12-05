@@ -15,7 +15,10 @@ const exec=promisify(execFile);
 const serial=process.argv[2];
 assert.ok(/^emulator-\d+$/.test(serial??""),"Pass a disposable emulator serial, never a physical device");
 const adb=resolve(process.env.ANDROID_HOME??`${process.env.HOME}/Library/Android/sdk`,"platform-tools/adb");
-const pkg="family.intercom.android";
+const release=process.argv[3]==="--release";
+assert.ok(!process.argv[3] || release,"Optional argument: --release");
+const pkg=release ? "com.samhuckaby.intercom" : "com.samhuckaby.intercom.debug";
+const apk=release ? "android/app/build/outputs/apk/release/com.samhuckaby.intercom_1.apk" : "android/build/outputs/apk/debug/android-debug.apk";
 async function command(...args:string[]) {
   return (await exec(adb,["-s",serial,...args],{maxBuffer:8*1024*1024})).stdout;
 }
@@ -45,8 +48,12 @@ async function type(node:Record<string,string>,value:string) {
   await tap(node);
   if(node["content-desc"])await waitFor(n=>n["content-desc"]===node["content-desc"]&&n.focused==="true");
   await command("shell","input","text",value.replaceAll(" ","%s"));
-  const ime=await command("shell","dumpsys","input_method");
-  if(/mInputShown=true|mIsInputViewShown=true/.test(ime))await command("shell","input","keyevent","KEYCODE_BACK");
+  // InputMethodManager can report mInputShown=true even when a hardware
+  // keyboard suppresses its surface. Back in that state closes the Activity.
+  const windows=await command("shell","dumpsys","window","windows");
+  const ime=windows.split(/(?=  Window #\d+ Window\{)/).find(w=>/^  Window #\d+ Window\{[^\n]* InputMethod\}:/.test(w));
+  if(ime?.includes("isVisible=true") && ime.includes("mHasSurface=true"))
+    await command("shell","input","keyevent","KEYCODE_BACK");
   if(node["content-desc"])await waitFor(n=>n["content-desc"]===node["content-desc"]&&n.text===value);
 }
 async function screenshot(name:string) {
@@ -64,11 +71,12 @@ try {
   await command("shell","wm","size","960x480");
   await command("shell","wm","density","160");
   await command("shell","settings","put","secure","show_ime_with_hard_keyboard","0");
-  await command("install","-r","android/build/outputs/apk/debug/android-debug.apk");
-  // Refuse to clear/replace any enrolled app, even on the emulator.
-  const files=await command("shell","run-as",pkg,"ls","no_backup").catch(()=>"");
-  assert.ok(!files.includes("household"),"Use a fresh disposable emulator; this app already has private state");
-  await command("shell","am","start","-n",`${pkg}/.MainActivity`);
+  // Release app data cannot be inspected with run-as; require no prior package
+  // instead of treating an inspection failure as evidence of a fresh install.
+  const installed=await command("shell","pm","list","packages",pkg);
+  assert.ok(!installed.split(/\r?\n/).includes(`package:${pkg}`),"Use a fresh disposable emulator; this package is already installed");
+  await command("install",apk);
+  await command("shell","am","start","-n",`${pkg}/family.intercom.android.MainActivity`);
   await text("A little closer.");
   await screenshot("setup-960x480");
   await type(await waitFor(n=>n["content-desc"]==="Gateway address"),`127.0.0.1:${port}`);
@@ -116,7 +124,7 @@ try {
   const queuedId=randomUUID();
   await sibling.rpc("message.send",{id:queuedId,destination:{deviceId:androidId},text:"Waiting while the Show was closed"});
   assert.equal((await sibling.rpc("message.status",{id:queuedId,sourceId:sibling.id})).delivery,"pending");
-  await command("shell","am","start","-n",`${pkg}/.MainActivity`);
+  await command("shell","am","start","-n",`${pkg}/family.intercom.android.MainActivity`);
   await tap(await text("Office"));
   await text("Hello from the Show");
   await text("Hello from Office");

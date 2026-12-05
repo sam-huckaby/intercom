@@ -15,6 +15,7 @@ import {DeviceService} from "./devices.js";
 import {DeviceAccess} from "./access.js";
 import {strictJson} from "./wire.js";
 import {deliveryPolicy,policySchema} from "./delivery.js";
+import {adminMessagingRouter} from "./admin-messaging.js";
 
 const pagination=z.object({after:z.coerce.number().int().min(0).default(0),limit:z.coerce.number().int().min(1).max(100).default(50)});
 export function createApp(db:DB,options:{
@@ -90,6 +91,7 @@ export function createApp(db:DB,options:{
   app.use("/api/admin/federation",federation.adminRouter());
   app.use("/api/admin/updates",updates.router());
   app.use("/api/admin/storage",storageRouter(db,options.exportDir ?? resolve("data/exports")));
+  app.use("/api/admin/messaging",adminMessagingRouter(db,devices));
   app.post("/api/admin/logout",(req,res)=>{
     if(cookie(req)) db.prepare("DELETE FROM sessions WHERE token_hash=?").run(digest(cookie(req)!));
     res.clearCookie("intercom_session",{path:"/"});res.json({ok:true});
@@ -102,7 +104,9 @@ export function createApp(db:DB,options:{
   }));
   app.get("/api/admin/devices",(_req,res)=>res.json(db.prepare("SELECT id,name,capabilities,scope,created_at,last_seen_at,revoked_at,opened_receipts FROM devices ORDER BY created_at").all().map(d=>({...d,capabilities:JSON.parse(d.capabilities as string)}))));
   app.post("/api/admin/devices/:id/revoke",async(req,res)=>{
-    const id=z.uuid().parse(req.params.id);devices.revoke(id);access.revoke(id);res.json({ok:true,relayCleanup:await federation.revokePhone(id)});
+    const id=z.uuid().parse(req.params.id);
+    if(db.prepare("SELECT 1 FROM devices WHERE id=? AND scope='admin'").get(id))throw new GatewayError(400,"Gateway messaging identity cannot be revoked");
+    devices.revoke(id);access.revoke(id);res.json({ok:true,relayCleanup:await federation.revokePhone(id)});
   });
   app.get("/api/admin/delivery-policy",(_req,res)=>res.json(deliveryPolicy(db)));
   app.put("/api/admin/delivery-policy",(req,res)=>{
@@ -115,6 +119,8 @@ export function createApp(db:DB,options:{
     const b=z.object({sourceId:z.uuid(),destinationId:z.uuid(),allowed:z.boolean(),visible:z.boolean().default(true)}).strict().parse(req.body);
     transaction(db,()=>{
       for(const id of [b.sourceId,b.destinationId]) if(!db.prepare("SELECT 1 FROM devices WHERE id=? AND revoked_at IS NULL").get(id)) throw new GatewayError(404,"Active device not found");
+      if(db.prepare("SELECT 1 FROM devices WHERE id IN(?,?) AND scope='admin'").get(b.sourceId,b.destinationId))
+        throw new GatewayError(400,"Gateway messaging is available to all active devices");
       db.prepare("INSERT INTO permissions VALUES (?,?,?) ON CONFLICT(source_id,destination_id) DO UPDATE SET allowed=excluded.allowed").run(b.sourceId,b.destinationId,Number(b.allowed));
       db.prepare("INSERT INTO visibility VALUES (?,?,?) ON CONFLICT(source_id,destination_id) DO UPDATE SET visible=excluded.visible").run(b.sourceId,b.destinationId,Number(b.visible));
       audit(db,"admin","permission.changed",b);

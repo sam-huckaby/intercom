@@ -33,7 +33,7 @@ export class DeviceAccess {
   private signed(context:string,body:Record<string,unknown>) { return {...body,signature:signPacket(this.key,context,body)}; }
   private active(id:string) {
     const row=this.db.prepare("SELECT * FROM devices WHERE id=? AND revoked_at IS NULL").get(id);
-    if (!row || row.scope==="lan-test" && !this.config.testMessenger) throw new GatewayError(401,"DEVICE_REVOKED_OR_UNKNOWN");return row;
+    if (!row || row.scope==="admin" || row.scope==="lan-test" && !this.config.testMessenger) throw new GatewayError(401,"DEVICE_REVOKED_OR_UNKNOWN");return row;
   }
   private collect() {
     for (const [id,s] of this.sessions) if (s.expiresAt<=Date.now()) this.sessions.delete(id);

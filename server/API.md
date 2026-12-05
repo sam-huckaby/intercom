@@ -38,7 +38,22 @@ expire after 12 hours. Plain HTTP administration assumes a trusted LAN.
 | GET | `/api/admin/messages?after=0&limit=50` | Local archive metadata and retained text |
 | GET | `/api/admin/messages/:id/media?sourceId=…` | Archived attachment |
 | GET | `/api/admin/audit?after=0&limit=50` | Audit pages |
+| GET | `/api/admin/messaging/profile` | `{id,name}`; `id` is null until configured |
+| PUT | `/api/admin/messaging/profile` | `{name}`; trimmed, 1–80 characters; stable conversation identity |
+| POST | `/api/admin/messaging/send` | `{id,destinationId,text}`; caller-generated UUID, text only, active local recipient |
+| GET | `/api/admin/messaging/messages?after=0&limit=100` | Admin conversation history; no implicit read receipts |
+| POST | `/api/admin/messaging/acknowledge` | `{id,sourceId}`; explicitly mark available incoming message delivered and opened |
 | POST | `/api/admin/storage/purge` | `{confirm:true,archive:"local"\|"remote",seq}` |
+
+Gateway messaging uses one persistent server-owned `scope:"admin"` device row,
+created only by explicit profile save or send. The existing protocol-4 database
+schema is unchanged. It has no signing private key, cannot authenticate through
+`/api/v4/session`, cannot be revoked, and cannot be federated. It is visible and
+allowed in both directions to all active local endpoints (including phones).
+Ordinary device-to-device permissions are unaffected. Permission overrides
+involving the gateway messaging identity are rejected, rather than accepted and
+silently ignored. Sending/receiving still uses normal archival, source-scoped
+deduplication, capacity limits, expiry and receipt processing.
 
 Invitations expire after ten minutes and are single-use. Phone invitations require
 a configured relay membership; LAN-test invitations require `INTERCOM_TEST_MESSENGER=true`.

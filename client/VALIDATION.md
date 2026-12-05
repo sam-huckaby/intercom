@@ -39,6 +39,28 @@ passes without weakening its assertion.
 
 ### First Android application
 
+#### First signed Android release candidate
+
+Prepared `com.samhuckaby.intercom` **0.3.0 / code 1** with its own RSA-4096
+release certificate (public pin in `android/publishing/intercom-release.json`).
+The original `family.intercom.android` Portal installation is untouched; new
+debug builds use `com.samhuckaby.intercom.debug`.
+
+The exact non-debuggable, API-28-minimum release APK passed signature/alignment/
+package checks, seven release projection unit tests, both SDK JVM suites,
+release lint (no errors), and the full disposable API-30 ARM64 emulator
+messaging/persistence smoke test at 960×480 and 1280×800. The shared publisher's
+29 tests and both release dry-runs passed. Its local app manifest registers the
+permanent Intercom certificate without changing existing app identities.
+
+Publication is **not yet complete**: the publisher's SSH endpoint rejected
+non-interactive authentication. No server manifest was installed, no live index
+was changed, and no publication receipt was created. See `android/RELEASE.md`
+for the authenticated terminal commands to complete publication. The owner
+reports the physical Portal debug build works; the exact signed release has not
+been installed on a physical device, and no 32-bit Echo Show runtime test has
+been performed.
+
 The native [Android client](android/README.md) builds and dexes with min SDK 28,
 target/compile SDK 35. Seven app projection unit tests and the SDK JVM tests pass.
 Android lint reports no errors (English-string localization and deliberately

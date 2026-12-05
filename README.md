@@ -69,6 +69,35 @@ deploy nor contact your home server.
 
 ## Guides
 
+### Gateway messaging
+
+In the administrator control center, open **Messages**, set the **Display name**
+(for example, `Mom & Dad`), and save it. Choose an active device and send text;
+Enter sends and Shift+Enter inserts a newline. Devices can reply to that name.
+Their directory may need refreshing/reconnecting after the identity is first
+created or renamed. Renaming preserves the same conversation ID and history.
+
+All administrators share one persistent gateway messaging identity and inbox.
+It is created on the first explicit profile save or send, uses the existing
+database without replacing any device/history, has no device-login key, and
+cannot be revoked or shared through federation. Admin conversations are visible
+and allowed in both directions for all active local endpoints, including phone
+gateways; permissions between ordinary devices remain unchanged.
+
+Messages use the ordinary archive, expiry/storage limits, delivery/opened
+receipts and source-scoped duplicate prevention. Revoked devices retain history
+but cannot send or receive new content. Opening a conversation or pressing
+**Refresh conversation / mark read** acknowledges available incoming messages;
+merely listing the archive does not. The Messages screen refreshes read-only
+history every five seconds while visible.
+
+An uncertain send offers **Retry same message** with the original ID and text.
+The retry packet is held in this browser tab's session storage before sending,
+so it survives navigation/reload. It is cleared on successful send or sign-out;
+closing the tab may also discard it. Check the archive before composing a new
+copy after losing an uncertain retry packet. Text-only composer, one recipient
+per send; no cross-household messaging from this identity.
+
 - [Exact device and message API](server/API.md)
 - [LAN test messenger](server/BROWSER.md)
 - [Federation and phone enrollment](server/FEDERATION.md)

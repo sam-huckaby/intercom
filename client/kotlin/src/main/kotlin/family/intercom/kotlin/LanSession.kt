@@ -23,15 +23,16 @@ internal class LanSession(val transport: Transport) {
         check(hello.integer("protocol")==4L && hello.string("suite")=="Ed25519" && hello.string("transport")=="lan" &&
             hello.string("deviceId")==device && hello.string("gatewayId")==profile.string("gatewayId") && hello.string("clientChallenge")==challenge &&
             hello.string("deviceKeyFingerprint")==Crypto.fingerprint(key.publicKey) && hello.string("gatewayKeyFingerprint")==Crypto.fingerprint(gateway) &&
-            Wire.decode(hello.string("serverChallenge")).size==32 && hello.integer("expiresAt")>System.currentTimeMillis() &&
-            hello.integer("expiresAt")<=System.currentTimeMillis()+30000) { "Handshake binding rejected" }
+            Wire.decode(hello.string("serverChallenge")).size==32) { "Handshake binding rejected" }
+        ProtocolExpiry.requireValid(hello.integer("expiresAt"),30000)
         val id=uuid(hello.string("sessionId"))
         val ready=Crypto.verified(gateway,"intercom-v4/session-ready",transport.post(origin,"/api/v4/session/confirm",
             Wire.obj("sessionId" to j(id),"signature" to j(key.sign("intercom-v4/handshake-confirm",hello)))))
         Wire.fields(ready,"protocol","sessionId","expiresAt")
-        check(ready.integer("protocol")==4L && ready.string("sessionId")==id && ready.integer("expiresAt")>System.currentTimeMillis() &&
-            ready.integer("expiresAt")<=System.currentTimeMillis()+900000) { "Session binding rejected" }
-        sessionId=id;expires=ready.integer("expiresAt");sequence=0;responseSequence=0
+        check(ready.integer("protocol")==4L && ready.string("sessionId")==id) { "Session binding rejected" }
+        ProtocolExpiry.requireValid(ready.integer("expiresAt"),900000)
+        // Renew early even when the device clock is behind the gateway.
+        sessionId=id;expires=ready.integer("expiresAt")-ProtocolExpiry.CLOCK_SKEW_MS;sequence=0;responseSequence=0
     }
     suspend fun rpc(profile: JsonObject,key: Crypto.SigningKey,operation: String,body: JsonObject): JsonElement = lock.withLock {
         if(sessionId==null || expires-System.currentTimeMillis()<1000)handshake(profile,key)

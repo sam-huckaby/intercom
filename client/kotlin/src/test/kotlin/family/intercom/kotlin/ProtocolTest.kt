@@ -22,7 +22,7 @@ class ProtocolTest {
         val pairing=staged.getValue("pairing").jsonObject;val gateway=Crypto.SigningKey()
         val unsigned=Wire.obj("protocol" to j(4),"pairingId" to j(UUID.randomUUID().toString()),"gatewayId" to j(UUID.randomUUID().toString()),
             "gatewayPublicKey" to j(gateway.publicKey),"request" to pairing.getValue("request"),"serverNonce" to j(Wire.b64(Crypto.random(32))),
-            "expiresAt" to j(System.currentTimeMillis()+600000))
+            "expiresAt" to j(System.currentTimeMillis()+600800))
         fun signed(context: String,body: JsonObject)=JsonObject(body+("signature" to j(gateway.sign(context,body))))
         val offer=signed("intercom-v4/pairing-offer",unsigned);val pinned=AddressPairing.offer(staged,offer)
         val altered=JsonObject(unsigned+("serverNonce" to j(Wire.b64(Crypto.random(32)))))
@@ -44,13 +44,14 @@ class ProtocolTest {
         val profile=Wire.obj("origin" to j("http://127.0.0.1"),"deviceId" to j(device),"gatewayId" to j(home),"gatewayKey" to j(gateway.publicKey))
         var last: JsonObject?=null
         var replay=false;var wrongRequest=false;var wrongContext=false;var sequence=0L
+        var clockOffset=0L
         private fun signed(context: String,body: JsonObject)=JsonObject(body+("signature" to j(gateway.sign(context,body))))
         override suspend fun post(origin: java.net.URI,path: String,body: JsonObject): JsonObject {
             if(path.endsWith("/challenge"))return signed(if(wrongContext)"wrong-context" else "intercom-v4/handshake-answer",Wire.obj(
                 "protocol" to j(4),"suite" to j("Ed25519"),"transport" to j("lan"),"sessionId" to j(session),"deviceId" to j(device),"gatewayId" to j(home),
                 "deviceKeyFingerprint" to j(Crypto.fingerprint(client.publicKey)),"gatewayKeyFingerprint" to j(Crypto.fingerprint(gateway.publicKey)),
-                "clientChallenge" to body.getValue("challenge"),"serverChallenge" to j(Wire.b64(Crypto.random(32))),"expiresAt" to j(System.currentTimeMillis()+30000)))
-            if(path.endsWith("/confirm"))return signed("intercom-v4/session-ready",Wire.obj("protocol" to j(4),"sessionId" to j(session),"expiresAt" to j(System.currentTimeMillis()+900000)))
+                "clientChallenge" to body.getValue("challenge"),"serverChallenge" to j(Wire.b64(Crypto.random(32))),"expiresAt" to j(System.currentTimeMillis()+30000+clockOffset)))
+            if(path.endsWith("/confirm"))return signed("intercom-v4/session-ready",Wire.obj("protocol" to j(4),"sessionId" to j(session),"expiresAt" to j(System.currentTimeMillis()+900000+clockOffset)))
             assertTrue(Crypto.verify(client.publicKey,Wire.bytes(Wire.array(j("intercom-v4/request"),body.without("signature"))),body.string("signature")))
             if(replay)last?.let { return it }
             return signed("intercom-v4/response",Wire.obj("protocol" to j(4),"sessionId" to j(session),"sequence" to j(++sequence),
@@ -66,6 +67,26 @@ class ProtocolTest {
         assertFails { lane.rpc(gateway.profile,gateway.client,"directory.list",JsonObject(emptyMap())) }
         gateway=Gateway();gateway.wrongContext=true;lane=LanSession(gateway)
         assertFails { lane.rpc(gateway.profile,gateway.client,"directory.list",JsonObject(emptyMap())) }
+    }
+    @Test fun boundedClockSkewDoesNotExtendExpiredResponses() {
+        val now=1000000L
+        for (lifetime in listOf(30000L,600000L,900000L)) {
+            for (offset in listOf(-800L,0L,800L,5000L))
+                ProtocolExpiry.requireValid(now+lifetime+offset,lifetime,now)
+            assertFails { ProtocolExpiry.requireValid(now+lifetime+5001,lifetime,now) }
+            assertFails { ProtocolExpiry.requireValid(now,lifetime,now) }
+            assertFails { ProtocolExpiry.requireValid(now-1,lifetime,now) }
+        }
+    }
+    @Test fun sessionAcceptsSmallClockSkewButStillRejectsInvalidBindings(): Unit = runBlocking {
+        for (offset in listOf(-800L,800L)) {
+            val gateway=Gateway().also { it.clockOffset=offset }
+            LanSession(gateway).rpc(gateway.profile,gateway.client,"directory.list",JsonObject(emptyMap()))
+            gateway.wrongContext=true
+            assertFails { LanSession(gateway).connect(gateway.profile,gateway.client) }
+        }
+        val gateway=Gateway().also { it.clockOffset=60000 }
+        assertFails { LanSession(gateway).connect(gateway.profile,gateway.client) }
     }
     @Test fun invalidJSON() {
         for(raw in listOf("""{"a":1,"\u0061":2}""","""" \ud800"""".trim(),""""\udc00"""","[1,]","{}{}","{\"a\":NaN}"))

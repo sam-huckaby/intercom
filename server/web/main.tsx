@@ -8,9 +8,10 @@ import { RemoteArchive } from "./RemoteArchive.js";
 import { Storage } from "./Storage.js";
 import { DevicePairing } from "./DevicePairing.js";
 import { TestMessenger } from "./TestMessenger.js";
+import { AdminMessenger } from "./AdminMessenger.js";
 
 type Device = {
-  id: string; name: string; capabilities: Record<string, boolean>;
+  id: string; name: string; capabilities: Record<string, boolean>; scope?:string;
   created_at: number; last_seen_at: number | null; revoked_at: number | null;
 };
 type Message = {
@@ -42,7 +43,7 @@ function App() {
   const [moreMessages, setMoreMessages] = useState(false);
   const [moreEvents, setMoreEvents] = useState(false);
   const name = (id: string) => devices.find(s => s.id === id)?.name ?? (id === "admin" ? "Administrator" : shortId(id));
-  const active = devices.filter(s => !s.revoked_at);
+  const active = devices.filter(s => !s.revoked_at && s.scope!=="admin");
 
   async function refresh() {
     const [o, s, m, a, p] = await Promise.all([
@@ -113,7 +114,7 @@ function App() {
       <div className="brand"><span className="mark">i</span> intercom<span className="brand-dot">.</span></div>
       <div className="household-label">HOUSEHOLD GATEWAY</div>
       <div className="household-name">{overview?.household}</div>
-      <nav aria-label="Control center">{["Overview", "Devices", "Permissions", "Connected households", "Message archive", "Activity", "Storage", "Software"].map(t =>
+      <nav aria-label="Control center">{["Overview", "Messages", "Devices", "Permissions", "Connected households", "Message archive", "Activity", "Storage", "Software"].map(t =>
         <button key={t} className={tab === t ? "nav active" : "nav"} onClick={() => { setTab(t); setSelected(null); }}>{t}</button>)}</nav>
       <div className="sidebar-bottom"><span className="status-dot" /> Local network<br /><small>Gateway v{overview?.version}</small></div>
     </aside>
@@ -121,10 +122,11 @@ function App() {
       <header><div><span className="eyebrow">CONTROL CENTER</span><h1>{tab}</h1></div>
         <div className="header-actions">
           <button disabled={busy} onClick={() => void perform(refresh)}>Refresh</button>
-          <button disabled={busy} onClick={() => void perform(async () => { await api("/admin/logout", "POST"); setMode("login"); setSelected(null); })}>Sign out</button>
+          <button disabled={busy} onClick={() => void perform(async () => { await api("/admin/logout", "POST"); sessionStorage.removeItem("intercom.admin.pending-message"); setMode("login"); setSelected(null); })}>Sign out</button>
         </div>
       </header>
       {error && <div role="alert" className="error">{error}</div>}
+      {tab === "Messages" && <AdminMessenger devices={devices} onChanged={refresh} />}
       {tab === "Overview" && <>
         <section className="hero"><div><span className="eyebrow">A LITTLE CLOSER, EVEN FROM ANOTHER ROOM</span><h2>A home for every hello.</h2>
           <p>Your devices share one local gateway.<br />Every accepted message is archived before delivery.</p></div><div className="hero-art" aria-hidden="true">⌂<span>•••</span></div></section>
@@ -145,7 +147,8 @@ function App() {
           <div className="section-heading"><div className="device-icon">▣</div><span className="badge">{s.revoked_at ? "REVOKED" : s.last_seen_at && Date.now() - s.last_seen_at < 60_000 ? "SEEN RECENTLY" : "PAIRED"}</span></div>
           <h2>{s.name}</h2><code>{shortId(s.id)}</code><p className="muted">Last contact: {date(s.last_seen_at)}</p>
           <div className="chips">{Object.entries(s.capabilities).filter(([, enabled]) => enabled).map(([key]) => <span key={key}>{key.replace(/([A-Z])/g, " $1").toLowerCase()}</span>)}</div>
-          {!s.revoked_at && <button className="danger" disabled={busy} onClick={() => {
+          {s.scope==="admin" && <p>Gateway messaging identity · change its display name under Messages.</p>}
+          {!s.revoked_at && s.scope!=="admin" && <button className="danger" disabled={busy} onClick={() => {
             if (confirm(`Revoke ${s.name}? It will lose access immediately. Archived messages remain.`)) void perform(async () => { await api(`/admin/devices/${s.id}/revoke`, "POST"); await refresh(); });
           }}>Revoke access</button>}
         </section>)}</div>
@@ -169,7 +172,7 @@ function App() {
           {!permissions.length && <p className="muted">No overrides. Local devices can send to one another; phones remain hidden until explicitly authorized.</p>}
         </>}
       </section>}
-      {tab === "Connected households" && <Connections devices={devices} />}
+      {tab === "Connected households" && <Connections devices={devices.filter(d=>d.scope!=="admin")} />}
       {tab === "Message archive" && <>
         <p className="muted">Original content retained for household review. Opening a message here does not mark it opened on its destination device.</p>
         <label className="search">Filter loaded messages<input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Device name or message text…" /></label>

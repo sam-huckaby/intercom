@@ -37,8 +37,8 @@ internal object AddressPairing {
         Wire.fields(offer,"protocol","pairingId","gatewayId","gatewayPublicKey","request","serverNonce","expiresAt")
         uuid(offer.string("pairingId"));uuid(offer.string("gatewayId"))
         check(offer.integer("protocol")==4L && Wire.canonical(offer.getValue("request"))==Wire.canonical(pairing.getValue("request")) &&
-            offer.integer("expiresAt")>System.currentTimeMillis() && offer.integer("expiresAt")<=System.currentTimeMillis()+600000 &&
             Wire.decode(offer.string("serverNonce")).size==32) { "Pairing offer mismatch" }
+        ProtocolExpiry.requireValid(offer.integer("expiresAt"),600000)
         return JsonObject(profile+mapOf("gatewayKey" to j(gateway),"gatewayId" to offer.getValue("gatewayId"),"pairing" to JsonObject(pairing+("offer" to signed))))
     }
     fun confirmation(profile: JsonObject): JsonObject {

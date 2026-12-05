@@ -6,12 +6,26 @@ android {
     namespace = "family.intercom.android"
     compileSdk = 35
     defaultConfig {
-        applicationId = "family.intercom.android"
+        applicationId = "com.samhuckaby.intercom"
         minSdk = 28
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.3.0"
+        versionCode = providers.gradleProperty("intercomVersionCode").orElse("1").get().toInt().also {
+            require(it in 1..2100000000) { "Invalid Intercom version code" }
+        }
+        versionName = providers.gradleProperty("intercomVersionName").orElse("0.3.0").get().also {
+            require(it.matches(Regex("[0-9][0-9A-Za-z.+_-]{0,63}"))) { "Invalid Intercom version name" }
+        }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+        }
+        release {
+            isDebuggable = false
+            // Keep the validated SDK bytecode intact for this first release.
+            isMinifyEnabled = false
+        }
     }
     compileOptions {
         isCoreLibraryDesugaringEnabled = true

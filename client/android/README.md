@@ -8,6 +8,8 @@ verified**.
 
 ## Build / sideload
 
+For the signed Huckaby Apps release, see [RELEASE.md](RELEASE.md).
+
 From `client/`, with JDK 17 and Android SDK 35 installed:
 
 ```sh
@@ -17,17 +19,20 @@ ANDROID_HOME="$HOME/Library/Android/sdk" bash gradlew -PandroidApp \
 
 APK: `android/build/outputs/apk/debug/android-debug.apk`
 
-Package: `family.intercom.android`; launcher label: **Intercom**.
+New debug builds use `com.samhuckaby.intercom.debug`; the permanent release
+package is `com.samhuckaby.intercom`. Both have launcher label **Intercom**.
+The original Portal test APK used `family.intercom.android` and remains a
+separate installation. Its identity/history are not transferred to the release.
 
 To install on a device **you select**, after connecting it with ADB:
 
 ```sh
 adb -s YOUR_DEVICE_SERIAL install -r android/build/outputs/apk/debug/android-debug.apk
-adb -s YOUR_DEVICE_SERIAL shell am start -n family.intercom.android/.MainActivity
+adb -s YOUR_DEVICE_SERIAL shell am start -n com.samhuckaby.intercom.debug/family.intercom.android.MainActivity
 ```
 
 This is a debug-signed development build, not a published or production-signed
-release. Keep the same signing key for upgrades. Uninstalling/clearing app data
+release. Keep the same package/signing key for upgrades. Uninstalling/clearing app data
 loses the identity and local history; it requires fresh administrator approval.
 
 ## Setup and use
@@ -100,6 +105,9 @@ ANDROID_HOME="$HOME/Library/Android/sdk" ANDROID_SERIAL=emulator-5580 \
 # Fresh disposable emulator ONLY (installs the app, alters its temporary screen
 # size/density/keyboard setting, and uses a disposable in-memory gateway):
 ../node_modules/.bin/tsx android/smoke-test.ts emulator-5580
+
+# Test the exact signed first release on a fresh disposable emulator:
+../node_modules/.bin/tsx android/smoke-test.ts emulator-5580 --release
 ```
 
 The smoke test refuses physical-device serials and refuses preexisting private
