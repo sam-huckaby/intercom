@@ -27,6 +27,134 @@ Adapt [`deploy/intercom.service`](deploy/intercom.service), install it using you
 normal system administration process, and enable it with systemd. It binds to
 loopback by default. Serve it through a local HTTPS reverse proxy.
 
+### One-command Git updates on the server
+
+Once this updater has been committed/pushed and pulled into the server checkout,
+run as the **checkout owner**, not with `sudo npm`:
+
+```sh
+cd /opt/intercom
+npm run update:server
+```
+
+The first time only, you need a manual `git pull --ff-only` to obtain this
+new script. Since that pull makes Git already current before the updater runs,
+use `npm run update:server -- --rebuild` for the first installation. Thereafter
+use just `npm run update:server` without a preceding manual pull. `--rebuild`
+also supports deliberately rebuilding an already-current, active installation;
+it still performs all preflight/backup checks before stopping and rebuilding.
+
+The command defaults to branch `main`, service `intercom.service`, data directory
+`/var/lib/intercom`, and private root-owned backups under `/var/backups/intercom`.
+It derives the checkout from the script location and verifies the running unit's
+working directory and process command match that checkout. Node 24.14+ within
+Node 24, Git, systemd, sudo, and the usual GNU coreutils/tar are required. The
+checkout/build directories must be writable by the caller; npm needs build/dev
+dependencies and access to its package registry. The branch must track the
+same-named branch on a remote. No commit, push or live update is performed merely
+by adding the script to the repository.
+
+The updater:
+
+1. Takes a per-repository update lock; refuses dirty/untracked changes, another
+   branch, local commits ahead of upstream, or divergent history.
+2. Fetches and pins one upstream commit **before downtime**. If already current,
+   exits without sudo, a build or service restart (unless `--rebuild` is explicit).
+3. Uses your normal sudo prompt to inspect the running process privately, confirms
+   its actual SQLite database is within the configured data directory, checks
+   existing local health and backup free space, and refuses managed/wrapper
+   services. It never prints process environment variables.
+4. Stops only `intercom.service` and verifies it is inactive with no main PID.
+   Backs up the **entire stopped data directory** (including any SQLite WAL/SHM
+   sidecars) and the previous compiled runtime to a new private snapshot directory.
+5. Fast-forwards to the pinned commit, runs `npm ci --include=dev` and
+   `npm run build` **without sudo**, then starts the gateway.
+6. Requires an active systemd service and a successful local `/api/health` response
+   (protocol 4/schema 1), retrying startup for approximately 30 seconds. Prints the
+   installed commit and recovery-snapshot path on success.
+
+Preflight-only mode:
+
+```sh
+npm run update:server -- --check
+```
+
+This fetches remote refs, inspects the service and disk, and may create/secure the
+backup root directory, but does **not** stop, snapshot, merge, install, build or
+restart. Like the update command, it exits early when Git is already current.
+Combine `--check --rebuild` to check an already-current active installation.
+An inactive/broken deployment still needs the manual recovery procedure below.
+
+If your installation intentionally uses different paths or branch names, set
+these in the shell running the updater (not in the gateway's environment file):
+
+```sh
+INTERCOM_UPDATE_BRANCH=main \
+INTERCOM_UPDATE_DATA_DIR=/var/lib/intercom \
+INTERCOM_UPDATE_BACKUP_DIR=/var/backups/intercom \
+npm run update:server
+```
+
+The data directory must be dedicated, outside the checkout, and contain the
+running process's actual `INTERCOM_DB`. Backups must be outside both checkout and
+data directories; resolved symlinks must not overlap. Health uses IPv4 loopback
+and the running gateway's `PORT` (default 3210). This command does not support the
+managed updater, containers, or a systemd unit that wraps the gateway in npm/shell.
+It changes no nginx, DNS, VPN, firewall, service-unit or credential configuration.
+
+#### Backup retention and failed updates
+
+Each snapshot contains:
+
+- `data.tar`: complete stopped data directory, including private keys, sessions,
+  identities and message history.
+- `runtime.tar`: previous `server/dist` and package manifests/lockfile.
+- `release.json`: old/candidate commits, checkout/data paths, unit and timestamp.
+
+Snapshots remain root-owned inside a mode-700 directory. They are **not encrypted**
+or off-device backups. After a successful startup health check, the updater keeps
+**three completed snapshots** for this checkout/data directory: the new snapshot
+and the two newest previous ones. Older matching snapshots are deleted. This
+also recognizes completed snapshots from the original updater.
+
+Cleanup only touches timestamped updater directories with matching `release.json`
+metadata and exactly the three expected regular files. Manual backups, symlinks,
+unrecognized contents and incomplete snapshots are left untouched. Failed
+updates never trigger retention. If cleanup fails, a prominent warning reports
+that more than three may remain; the healthy gateway is not stopped.
+
+Space for a **fourth snapshot is temporarily needed** before successful cleanup.
+The free-space check still runs before downtime; insufficient space aborts
+without deleting recovery copies. Failed/incomplete snapshots may require
+manual review and cleanup, so this is a normal-success count limit, not a hard
+disk-byte cap. Keep off-device copies separately if desired and monitor disk
+space.
+
+If backup/pre-merge checks fail, the untouched previous runtime is requested to
+start again. If the merge, dependency install, build, start or health check fails,
+the candidate is stopped and the service is **left stopped**, with the snapshot
+and previous commit reported. It never automatically resets Git, discards work,
+restores a database, or claims rollback succeeded. An interrupted process or
+power failure may leave a lock at the Git common directory's
+`intercom-server-update.lock`. Before removing that single file, verify no
+updater/build is running and inspect the service and snapshot; the lock alone is
+not evidence of a safe deployment.
+
+To recover after code has changed, first stop `intercom.service`. Inspect
+`release.json`, the service journal (`sudo journalctl -u intercom.service -n 80`),
+and the checkout. Preserve the current data directory before any restore. An
+operator can either fix/build the intended commit and start it, or restore the
+previous commit's code/dependencies/runtime **with its matching data snapshot**.
+If source was manually pulled before running `--rebuild`, the recorded previous
+commit describes that checkout, not necessarily the previously running binary;
+inspect `runtime.tar` and the prior deployment history before choosing rollback
+code/dependencies.
+For database recovery, restore the full `data.tar` into a clean dedicated
+directory with the original ownership/modes, never over stale WAL/SHM files.
+`runtime.tar` does not contain `node_modules`, so a rollback also needs the
+matching dependency install. Validate health after starting. Do not use a blind
+`git reset --hard`, and do not run this updater concurrently with manual updates.
+
 Environment variables:
 
 | Variable | Default | Meaning |

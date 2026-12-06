@@ -9,6 +9,8 @@
     "dev": "npm run dev -w @intercom/gateway",
     "build": "npm run build -w @intercom/gateway",
     "start": "npm run start -w @intercom/gateway",
+    "update:server": "node server/scripts/update-server.mjs",
+    "test:update-server": "node --test server/test/update-server.test.mjs server/test/backup-retention.test.mjs",
     "test": "npm run test -w @intercom/gateway",
     "test:e2e": "npm run build && npm run test:e2e -w @intercom/gateway",
     "check": "npm run check -w @intercom/gateway && npm run check -w @intercom/relay",

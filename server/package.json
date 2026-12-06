@@ -7,7 +7,7 @@
     "dev": "tsx src/main.ts",
     "build": "node scripts/clean.mjs && tsc -p tsconfig.build.json && vite build",
     "start": "node dist/main.js",
-    "test": "tsx --test test/*.test.ts",
+    "test": "tsx --test test/*.test.ts && node --test test/*.test.mjs",
     "test:e2e": "playwright test",
     "check": "tsc --noEmit"
   },
